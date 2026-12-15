@@ -48,3 +48,55 @@ Clone the repo and run directly:
 git clone https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector.git
 cd clawdbot-moltbot-openclaw-detector
 .\Check-OpenClaw.ps1
+
+## Options
+
+| Parameter | What it does |
+|---|---|
+| `-Json` | Print one JSON report to stdout instead of the interactive output (no banner, no colours) |
+| `-Quiet` | Print only a single verdict line |
+| `-Fix` | Safe remediation: add an inbound firewall **block** rule for TCP 18789 when the port is listening, and stop processes named openclaw / moltbot / clawdbot |
+| `-WhatIf` | With `-Fix`: preview each action without changing anything |
+| `-NoPause` | Do not wait for "Press Enter to exit" (automation, scheduled tasks, CI) |
+| `-ComputerName <host>` | Also test whether TCP 18789 on this host name or IP accepts connections |
+
+## Exit codes and JSON output
+
+The script returns an exit code you can use in scripts and scheduled tasks:
+
+| Exit code | Verdict | Meaning |
+|---|---|---|
+| `0` | `clean` | Port closed, no agent processes, no config folders or indicators |
+| `1` | `warning` | Indicators found (config folders, startup entries, firewall allow rule or port proxy) but port 18789 is not listening |
+| `2` | `exposed` | Port 18789 is listening, an agent process runs, or the remote host accepts connections on 18789 |
+
+```powershell
+# Machine-readable report (pipe it to jq or ConvertFrom-Json)
+.\Check-OpenClaw.ps1 -Json -NoPause | ConvertFrom-Json
+
+# Only the verdict line, for a login script or monitoring check
+.\Check-OpenClaw.ps1 -Quiet -NoPause
+if ($LASTEXITCODE -eq 2) { Write-Warning 'Port 18789 is exposed' }
+
+# Check another machine on the network
+.\Check-OpenClaw.ps1 -ComputerName fileserver -Quiet -NoPause
+```
+
+The JSON report contains `tool`, `version`, `generatedAt`, `computer`, `port` (`listening`, `exposed`, `localAddress`, `pid`), `processes`, `configFolders`, `persistence` (`scheduledTasks`, `runKeys`), `firewall`, `portProxy`, `docker` (`available`, `containers`, `portMappings`), `remote`, `verdict`, `exitCode` and `fixes`.
+
+## Safe remediation (-Fix)
+
+`-Fix` only touches what is clearly tied to this vulnerability:
+
+- If port 18789 is listening, it adds the inbound firewall rule **Block OpenClaw port 18789 inbound** (TCP, any profile). The Windows Firewall default is to block unsolicited inbound traffic, so this rule keeps the port blocked even if the agent binds to `0.0.0.0`.
+- Processes whose name is `openclaw`, `moltbot` or `clawdbot` are stopped. Generic `node.exe` processes are reported but never killed automatically, so unrelated Node apps are not affected.
+
+Use `-Fix -WhatIf` first to see exactly what would happen. Adding the firewall rule needs an Administrator PowerShell; if it fails the result is shown as `[FAILED]` with the error message and the exit code stays the same.
+
+## Tests and CI
+
+The `Validate` workflow (`.github/workflows/validate.yml`) runs on Windows for every push: PSScriptAnalyzer (warnings and errors, excluding the intentional Write-Host console output) and the Pester suite in `tests/Check-OpenClaw.Tests.ps1`. The tests check that the script parses, that `-Json` returns a valid report whose `exitCode` matches the process exit code, that `-Quiet` prints one line, that `-Json -Quiet` emits pure JSON, and that `-ComputerName` is handled.
+
+```powershell
+Invoke-Pester -Path .\tests
+```
