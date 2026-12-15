@@ -20,12 +20,16 @@ Popular self-hosted AI agents known as **OpenClaw**, **MoltBot**, or **ClawdBot*
 * ❌ **Execute Remote Code** (RCE) on your host machine.
 
 ## ⚡ What This Tool Does
-This PowerShell script performs a **deep forensic scan** of your Windows environment to detect traces of these vulnerable agents.
+This PowerShell script performs a **deep forensic scan** of your Windows environment to detect traces of these vulnerable agents. It prints a colour-coded verdict, can emit JSON for automation, and exits with a meaningful status code.
 
-### 🕵️ 3-Point Inspection System:
-1.  **Network Scan:** Checks if **TCP Port 18789** is listening and if it is bound to the public internet (`0.0.0.0`).
-2.  **Process Analysis:** Scans memory for hidden `node.exe` processes running the bot's code.
-3.  **File Forensics:** Searches user directories for leftover configuration artifacts (`.openclaw`, `.moltbot`) that may contain plaintext secrets.
+### 🕵️ Inspection System:
+1.  **Network Scan:** Checks if **TCP Port 18789** is listening and whether it is bound to the public internet (`0.0.0.0` or `::`), including the owning PID.
+2.  **Process Analysis:** Scans running processes for `openclaw` / `moltbot` / `clawdbot` names and for `node.exe` processes running the bot's code.
+3.  **File Forensics:** Searches the user profile for leftover configuration folders (`.openclaw`, `.moltbot`, `.clawdbot`, `clawdbot`, `moltbot`) that may contain plaintext secrets.
+4.  **Persistence:** Checks scheduled tasks and the `Run` registry keys (HKCU, HKLM, WOW6432Node) for commands that reference the agent.
+5.  **Firewall and port forwarding:** Lists enabled inbound `Allow` firewall rules for TCP 18789 and `netsh interface portproxy` entries (the usual WSL/Docker forwarding route).
+6.  **Docker:** When Docker is installed, lists running containers that match the agent by name/image or publish port 18789.
+7.  **Remote host (optional):** `-ComputerName <host>` tests whether TCP 18789 on another machine accepts a connection.
 
 ---
 
