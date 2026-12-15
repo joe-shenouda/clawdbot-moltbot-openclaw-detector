@@ -7,6 +7,8 @@
 
 > **URGENT:** Over **16,000 instances** of OpenClaw (formerly MoltBot & ClawdBot) are currently exposed to the public internet. This tool helps you verify if you are one of them.
 
+![Check-OpenClaw.ps1 scan result](screenshot.png)
+
 ---
 
 ## 🚨 The Vulnerability
@@ -34,11 +36,11 @@ You do not need to be a developer to run this.
 ### Option 1: Download & Run
 1.  **[Download the Script Here](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector/archive/refs/heads/main.zip)**
 2.  Extract the ZIP file.
-3.  Right-click `Scan-OpenClaw.ps1` and select **"Run with PowerShell"**.
+3.  Right-click `Check-OpenClaw.ps1` and select **"Run with PowerShell"**.
 
 ### Option 2: Terminal (For Pros)
 Clone the repo and run directly:
 ```powershell
-git clone [https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector.git](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector.git)
+git clone https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector.git
 cd clawdbot-moltbot-openclaw-detector
-.\Scan-OpenClaw.ps1
+.\Check-OpenClaw.ps1
