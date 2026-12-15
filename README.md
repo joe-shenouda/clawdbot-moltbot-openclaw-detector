@@ -48,6 +48,7 @@ Clone the repo and run directly:
 git clone https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector.git
 cd clawdbot-moltbot-openclaw-detector
 .\Check-OpenClaw.ps1
+```
 
 ## Options
 
