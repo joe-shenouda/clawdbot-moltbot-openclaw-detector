@@ -1,5 +1,7 @@
 # 🛡️ OpenClaw / MoltBot / ClawdBot Security Detector
 
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector/badge)](https://securityscorecards.dev/viewer/?uri=github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector)
+
 [![CI](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector/actions/workflows/validate.yml)
 
 [![PowerShell](https://img.shields.io/badge/PowerShell-5.1%2B-blue.svg?style=flat&logo=powershell)](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector)
