@@ -43,10 +43,14 @@ This PowerShell script performs a **deep forensic scan** of your Windows environ
 
 You do not need to be a developer to run this.
 
-### Option 1: Download & Run
-1.  **[Download the Script Here](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector/archive/refs/heads/main.zip)**
-2.  Extract the ZIP file.
-3.  Right-click `Check-OpenClaw.ps1` and select **"Run with PowerShell"**.
+### Option 1: Download the signed release
+1. Download `Check-OpenClaw.ps1` and `SHA256SUMS.txt` from the [latest tagged release](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector/releases/latest).
+2. Verify the download before running (elevated or not):
+```powershell
+(Get-FileHash .\Check-OpenClaw.ps1 -Algorithm SHA256).Hash.ToLower()   # must match SHA256SUMS.txt
+Get-AuthenticodeSignature .\Check-OpenClaw.ps1 | Format-List Status, StatusMessage, SignerCertificate   # Status must be Valid
+```
+3. Run `.\Check-OpenClaw.ps1` from PowerShell. Elevation is only needed when `-Fix` adds the firewall rule. If the hash or signature does not match, stop; do not run with elevated rights.
 
 ### Option 2: Terminal (For Pros)
 Clone the repo and run directly:
