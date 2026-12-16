@@ -13,6 +13,8 @@
 
 ![Check-OpenClaw.ps1 scan result](screenshot.png)
 
+![Terminal demo: .\Check-OpenClaw.ps1 -Quiet](terminal-demo.gif)
+
 ---
 
 ## 🚨 The Vulnerability
