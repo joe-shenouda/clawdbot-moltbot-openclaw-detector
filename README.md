@@ -104,6 +104,13 @@ The JSON report contains `tool`, `version`, `generatedAt`, `computer`, `port` (`
 
 Use `-Fix -WhatIf` first to see exactly what would happen. Adding the firewall rule needs an Administrator PowerShell; if it fails the result is shown as `[FAILED]` with the error message and the exit code stays the same.
 
+## Roadmap
+
+- **Signed release builds:** publish Authenticode-signed `Check-OpenClaw.ps1` releases once the signing certificate secrets are configured (the Signed Release workflow is intentionally gated today).
+- **Broader agent coverage:** add signatures for related self-hosted agent gateways and MCP servers that expose local control ports.
+- **Richer remediation:** extend `-Fix` with a detailed dry-run preview and a rollback transcript.
+- **Cross-platform companion:** a read-only shell/Python check for macOS and Linux hosts covering the same port and config paths.
+
 ## Tests and CI
 
 The `Validate` workflow (`.github/workflows/validate.yml`) runs on Windows for every push: PSScriptAnalyzer (warnings and errors, excluding the intentional Write-Host console output) and the Pester suite in `tests/Check-OpenClaw.Tests.ps1`. The tests check that the script parses, that `-Json` returns a valid report whose `exitCode` matches the process exit code, that `-Quiet` prints one line, that `-Json -Quiet` emits pure JSON, and that `-ComputerName` is handled.
