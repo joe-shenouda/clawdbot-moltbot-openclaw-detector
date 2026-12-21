@@ -1,5 +1,8 @@
 # 🛡️ OpenClaw / MoltBot / ClawdBot Security Detector
 
+Project page: [www.shenouda.nl/clawdbot-moltbot-openclaw-detector](https://www.shenouda.nl/clawdbot-moltbot-openclaw-detector/).
+
+
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector/badge)](https://securityscorecards.dev/viewer/?uri=github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector)
 
 [![CI](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector/actions/workflows/validate.yml)
