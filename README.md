@@ -46,7 +46,7 @@ This PowerShell script performs a **deep forensic scan** of your Windows environ
 
 You do not need to be a developer to run this.
 
-### Option 1: Download the signed release
+### Option 1: Download the release
 1. Download `Check-OpenClaw.ps1` and `SHA256SUMS.txt` from the [latest tagged release](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector/releases/latest).
 2. Verify the download before running (elevated or not):
 ```powershell
@@ -109,7 +109,7 @@ Use `-Fix -WhatIf` first to see exactly what would happen. Adding the firewall r
 
 ## Roadmap
 
-- **Signed release builds:** publish Authenticode-signed `Check-OpenClaw.ps1` releases once the signing certificate secrets are configured (the Signed Release workflow is intentionally gated today).
+- **Signed release builds:** publish Authenticode-signed `Check-OpenClaw.ps1` releases once the signing certificate secrets are configured (the Signed Release workflow is intentionally gated today; releases published before the signing certificate is configured are unsigned).
 - **Broader agent coverage:** add signatures for related self-hosted agent gateways and MCP servers that expose local control ports.
 - **Richer remediation:** extend `-Fix` with a detailed dry-run preview and a rollback transcript.
 - **Cross-platform companion:** a read-only shell/Python check for macOS and Linux hosts covering the same port and config paths.
