@@ -37,5 +37,28 @@ Describe 'Check-OpenClaw.ps1' {
         $report = (($raw -join [Environment]::NewLine) | ConvertFrom-Json)
         $report.remote.target | Should -Be '127.0.0.1'
         $report.remote.port | Should -Be 18789
+        @($report.remoteTargets).Count | Should -Be 1
+    }
+
+    It 'reports semantic version 1.2.0 matching the latest release tag' {
+        $raw = & pwsh -NoProfile -File $script:CheckScript -Json -NoPause
+        $report = (($raw -join [Environment]::NewLine) | ConvertFrom-Json)
+        $report.version | Should -Be '1.2.0'
+    }
+
+    It 'supports multi-host -ComputerName arrays' {
+        $raw = & pwsh -NoProfile -File $script:CheckScript -Json -NoPause -ComputerName '127.0.0.1', 'localhost' -TimeoutMs 500
+        $report = (($raw -join [Environment]::NewLine) | ConvertFrom-Json)
+        @($report.remoteTargets).Count | Should -Be 2
+        @($report.remoteTargets | ForEach-Object { $_.target }) | Should -Contain '127.0.0.1'
+        @($report.remoteTargets | ForEach-Object { $_.target }) | Should -Contain 'localhost'
+    }
+
+    It 'expands and scans an IPv4 -Cidr subnet' {
+        $raw = & pwsh -NoProfile -File $script:CheckScript -Json -NoPause -Cidr '127.0.0.0/30' -TimeoutMs 300
+        $report = (($raw -join [Environment]::NewLine) | ConvertFrom-Json)
+        @($report.remoteTargets).Count | Should -Be 2
+        @($report.remoteTargets | ForEach-Object { $_.target }) | Should -Contain '127.0.0.1'
+        @($report.remoteTargets | ForEach-Object { $_.target }) | Should -Contain '127.0.0.2'
     }
 }

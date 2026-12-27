@@ -18,11 +18,21 @@
 .PARAMETER NoPause
     Do not wait for Enter at the end (for automation, scheduled tasks, CI).
 .PARAMETER ComputerName
-    Also test whether TCP 18789 on this host name or IP accepts connections.
+    Also test whether TCP 18789 on one or more host names or IPs accepts connections.
+.PARAMETER Cidr
+    Optional IPv4 CIDR subnet (for example 192.168.1.0/24) to scan for exposed TCP 18789 hosts.
+.PARAMETER MaxHosts
+    Maximum number of hosts expanded from -Cidr (default 256).
+.PARAMETER TimeoutMs
+    Per-host TCP connect timeout in milliseconds for remote scans (default 1500).
 .EXAMPLE
     .\Check-OpenClaw.ps1
 .EXAMPLE
     .\Check-OpenClaw.ps1 -Json -NoPause
+.EXAMPLE
+    .\Check-OpenClaw.ps1 -ComputerName host1,host2 -Json -NoPause
+.EXAMPLE
+    .\Check-OpenClaw.ps1 -Cidr 192.168.1.0/24 -Json -NoPause
 .EXAMPLE
     .\Check-OpenClaw.ps1 -Fix -WhatIf
 #>
@@ -32,10 +42,13 @@ param(
     [switch]$Quiet,
     [switch]$Fix,
     [switch]$NoPause,
-    [string]$ComputerName
+    [string[]]$ComputerName,
+    [string]$Cidr,
+    [int]$MaxHosts = 256,
+    [int]$TimeoutMs = 1500
 )
 
-$scriptVersion = '1.1'
+$scriptVersion = '1.2.0'
 $targetNames = @('openclaw', 'moltbot', 'clawdbot')
 
 # --- 1. HELPER FUNCTIONS & VISUALS ---
@@ -216,6 +229,96 @@ function Test-OpenClawRemotePort {
     return $result
 }
 
+function Expand-Ipv4Cidr {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Cidr,
+        [int]$Limit = 256
+    )
+    $parts = $Cidr.Trim() -split '/', 2
+    if ($parts.Count -ne 2) { throw "Invalid CIDR notation '$Cidr'. Expected a.b.c.d/prefix." }
+    $ipObj = $null
+    if (-not [System.Net.IPAddress]::TryParse($parts[0], [ref]$ipObj) -or $ipObj.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork) {
+        throw "Invalid IPv4 address in CIDR '$Cidr'."
+    }
+    $prefix = 0
+    if (-not [int]::TryParse($parts[1], [ref]$prefix) -or $prefix -lt 0 -or $prefix -gt 32) {
+        throw "Invalid IPv4 prefix length in CIDR '$Cidr'."
+    }
+    $bytes = $ipObj.GetAddressBytes()
+    [Array]::Reverse($bytes)
+    [uint32]$ipInt = [BitConverter]::ToUInt32($bytes, 0)
+    [uint32]$mask = if ($prefix -eq 0) { [uint32]0 } else { [uint32]((([uint64]0xFFFFFFFF -shl (32 - $prefix))) -band [uint64]0xFFFFFFFF) }
+    [uint32]$invMask = [uint32]([uint64]0xFFFFFFFF -bxor [uint64]$mask)
+    [uint32]$network = $ipInt -band $mask
+    [uint32]$broadcast = $network -bor $invMask
+
+    [uint64]$startIp = if ($prefix -ge 31) { [uint64]$network } else { [uint64]$network + 1 }
+    [uint64]$endIp = if ($prefix -ge 31) { [uint64]$broadcast } else { [uint64]$broadcast - 1 }
+    [uint64]$count = if ($endIp -ge $startIp) { ($endIp - $startIp) + 1 } else { 0 }
+    if ($count -gt [uint64]$Limit) {
+        throw "CIDR '$Cidr' expands to $count hosts, exceeding -MaxHosts ($Limit)."
+    }
+    $out = @()
+    for ([uint64]$cur = $startIp; $cur -le $endIp; $cur++) {
+        $b = [BitConverter]::GetBytes([uint32]$cur)
+        [Array]::Reverse($b)
+        $out += ([System.Net.IPAddress]::new($b)).ToString()
+    }
+    return $out
+}
+
+function Test-OpenClawRemoteTargets {
+    param(
+        [string[]]$Targets,
+        [int]$Port = 18789,
+        [int]$TimeoutMs = 1500,
+        [int]$BatchSize = 32
+    )
+    $all = @()
+    if (-not $Targets -or $Targets.Count -eq 0) { return $all }
+    for ($offset = 0; $offset -lt $Targets.Count; $offset += $BatchSize) {
+        $end = [Math]::Min($Targets.Count - 1, $offset + $BatchSize - 1)
+        $pending = @()
+        for ($i = $offset; $i -le $end; $i++) {
+            $t = [string]$Targets[$i]
+            $entry = [ordered]@{ target = $t; port = $Port; reachable = $false; error = $null }
+            $client = New-Object System.Net.Sockets.TcpClient
+            $iar = $null
+            try {
+                $iar = $client.BeginConnect($t, $Port, $null, $null)
+            } catch {
+                $entry.error = $_.Exception.Message
+                $client.Close()
+                $client = $null
+            }
+            $pending += @{ entry = $entry; client = $client; iar = $iar }
+        }
+        $deadline = [DateTime]::UtcNow.AddMilliseconds($TimeoutMs)
+        foreach ($p in $pending) {
+            if ($null -eq $p.client -or $null -eq $p.iar) {
+                $all += $p.entry
+                continue
+            }
+            $rem = [int][Math]::Max(0, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
+            try {
+                if ($p.iar.AsyncWaitHandle.WaitOne($rem, $false)) {
+                    $p.client.EndConnect($p.iar)
+                    $p.entry.reachable = $true
+                } else {
+                    $p.entry.error = 'timeout'
+                }
+            } catch {
+                $p.entry.error = $_.Exception.Message
+            } finally {
+                $p.client.Close()
+            }
+            $all += $p.entry
+        }
+    }
+    return $all
+}
+
 # --- 3. MAIN EXECUTION FLOW ---
 
 Write-Banner
@@ -240,11 +343,27 @@ $portProxyResult = @(Get-OpenClawPortProxy)
 Write-Step 'Checking Docker Containers'
 $dockerResult = Get-OpenClawDockerContainer
 
-$remoteResult = $null
-if ($ComputerName) {
-    Write-Step ('Testing TCP 18789 on ' + $ComputerName)
-    $remoteResult = Test-OpenClawRemotePort -Name $ComputerName -Port 18789
+$remoteTargetsList = New-Object System.Collections.Generic.List[string]
+$seenTargets = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+foreach ($cn in @($ComputerName)) {
+    if (-not [string]::IsNullOrWhiteSpace($cn)) {
+        $trimmed = $cn.Trim()
+        if ($seenTargets.Add($trimmed)) { [void]$remoteTargetsList.Add($trimmed) }
+    }
 }
+if (-not [string]::IsNullOrWhiteSpace($Cidr)) {
+    foreach ($ip in @(Expand-Ipv4Cidr -Cidr $Cidr -Limit $MaxHosts)) {
+        if ($seenTargets.Add($ip)) { [void]$remoteTargetsList.Add($ip) }
+    }
+}
+
+$remoteResults = @()
+if ($remoteTargetsList.Count -gt 0) {
+    Write-Step ('Testing TCP 18789 on ' + $remoteTargetsList.Count + ' remote target(s)')
+    $remoteResults = @(Test-OpenClawRemoteTargets -Targets $remoteTargetsList.ToArray() -Port 18789 -TimeoutMs $TimeoutMs)
+}
+$remoteResult = if ($remoteResults.Count -eq 1) { $remoteResults[0] } else { $null }
+$exposedRemotes = @($remoteResults | Where-Object { $_.reachable })
 
 # --- 4. CONSOLE OUTPUT (interactive) ---
 
@@ -301,11 +420,16 @@ if (-not $Quiet -and -not $Json) {
         Write-Host '   [i] Docker is not installed - container check skipped.' -ForegroundColor DarkGray
     }
 
-    if ($remoteResult) {
-        if ($remoteResult.reachable) {
-            Write-Host ('   [!!!] CRITICAL: ' + $ComputerName + ':18789 accepts TCP connections -> EXPOSED!') -ForegroundColor Red
-        } else {
-            Write-Host ('   [+] ' + $ComputerName + ':18789 did not accept a connection (' + $remoteResult.error + ').') -ForegroundColor Green
+    if ($remoteResults.Count -gt 0) {
+        foreach ($rr in $remoteResults) {
+            if ($rr.reachable) {
+                Write-Host ('   [!!!] CRITICAL: ' + $rr.target + ':18789 accepts TCP connections -> EXPOSED!') -ForegroundColor Red
+            } elseif ($remoteResults.Count -le 10) {
+                Write-Host ('   [+] ' + $rr.target + ':18789 did not accept a connection (' + $rr.error + ').') -ForegroundColor Green
+            }
+        }
+        if ($remoteResults.Count -gt 10) {
+            Write-Host ('   [i] Remote scan summary: ' + $exposedRemotes.Count + ' exposed / ' + $remoteResults.Count + ' scanned.') -ForegroundColor Cyan
         }
     }
     Write-Host ''
@@ -313,7 +437,7 @@ if (-not $Quiet -and -not $Json) {
 
 # --- 5. VERDICT ---
 
-$isExposed = [bool]($portResult.listening -or $procResult.Count -gt 0 -or ($remoteResult -and $remoteResult.reachable) -or @($dockerResult.portMappings).Count -gt 0)
+$isExposed = [bool]($portResult.listening -or $procResult.Count -gt 0 -or $exposedRemotes.Count -gt 0 -or @($dockerResult.portMappings).Count -gt 0)
 $hasWarnings = [bool]($fileResult.Count -gt 0 -or @($persistResult.scheduledTasks).Count -gt 0 -or @($persistResult.runKeys).Count -gt 0 -or $firewallResult.Count -gt 0 -or $portProxyResult.Count -gt 0 -or @($dockerResult.containers).Count -gt 0)
 $verdict = if ($isExposed) { 'exposed' } elseif ($hasWarnings) { 'warning' } else { 'clean' }
 $exitCode = if ($isExposed) { 2 } elseif ($hasWarnings) { 1 } else { 0 }
@@ -354,29 +478,30 @@ if ($Fix) {
 # --- 7. OUTPUT ---
 
 $report = [ordered]@{
-    tool        = 'Check-OpenClaw'
-    version     = $scriptVersion
-    author      = 'Joe Shenouda'
-    website     = 'https://www.shenouda.nl'
-    generatedAt = (Get-Date).ToString('o')
-    computer    = $env:COMPUTERNAME
-    port        = $portResult
-    processes   = @($procResult)
+    tool          = 'Check-OpenClaw'
+    version       = $scriptVersion
+    author        = 'Joe Shenouda'
+    website       = 'https://www.shenouda.nl'
+    generatedAt   = (Get-Date).ToString('o')
+    computer      = $env:COMPUTERNAME
+    port          = $portResult
+    processes     = @($procResult)
     configFolders = @($fileResult)
-    persistence = $persistResult
-    firewall    = @($firewallResult)
-    portProxy   = @($portProxyResult)
-    docker      = $dockerResult
-    remote      = $remoteResult
-    verdict     = $verdict
-    exitCode    = $exitCode
-    fixes       = @($fixes)
+    persistence   = $persistResult
+    firewall      = @($firewallResult)
+    portProxy     = @($portProxyResult)
+    docker        = $dockerResult
+    remote        = $remoteResult
+    remoteTargets = @($remoteResults)
+    verdict       = $verdict
+    exitCode      = $exitCode
+    fixes         = @($fixes)
 }
 
 if ($Json) {
     $report | ConvertTo-Json -Depth 8
 } elseif ($Quiet) {
-    Write-Host ('OpenClaw detector: ' + $verdict.ToUpper() + ' (port 18789 listening: ' + $portResult.listening + ', processes: ' + $procResult.Count + ', config folders: ' + $fileResult.Count + ', warnings: ' + $hasWarnings + ')')
+    Write-Host ('OpenClaw detector: ' + $verdict.ToUpper() + ' (port 18789 listening: ' + $portResult.listening + ', processes: ' + $procResult.Count + ', config folders: ' + $fileResult.Count + ', remote exposed: ' + $exposedRemotes.Count + ', warnings: ' + $hasWarnings + ')')
 } else {
     Write-Host '----------------------------------------------------------------' -ForegroundColor DarkGray
     if ($isExposed) {
@@ -385,7 +510,7 @@ if ($Json) {
         Write-Host '  ACTION REQUIRED:' -ForegroundColor Red
         if ($portResult.listening) { Write-Host '  - Close port 18789 or block it with the firewall (or re-run with -Fix).' }
         if ($procResult.Count -gt 0) { Write-Host '  - Stop the processes listed above (or re-run with -Fix).' }
-        if ($remoteResult -and $remoteResult.reachable) { Write-Host '  - The remote host exposes port 18789 - firewall it on that machine.' }
+        if ($exposedRemotes.Count -gt 0) { Write-Host ('  - ' + $exposedRemotes.Count + ' remote host(s) expose port 18789 - firewall them immediately.') }
         if (@($dockerResult.portMappings).Count -gt 0) { Write-Host '  - Remove the published port mapping for 18789 from the Docker container.' }
     } elseif ($hasWarnings) {
         Write-Host '  WARNING: INDICATORS FOUND, PORT NOT EXPOSED  ' -ForegroundColor Black -BackgroundColor Yellow
