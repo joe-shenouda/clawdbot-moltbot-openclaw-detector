@@ -268,7 +268,7 @@ function Expand-Ipv4Cidr {
     return $out
 }
 
-function Test-OpenClawRemoteTargets {
+function Test-OpenClawRemoteTarget {
     param(
         [string[]]$Targets,
         [int]$Port = 18789,
@@ -360,7 +360,7 @@ if (-not [string]::IsNullOrWhiteSpace($Cidr)) {
 $remoteResults = @()
 if ($remoteTargetsList.Count -gt 0) {
     Write-Step ('Testing TCP 18789 on ' + $remoteTargetsList.Count + ' remote target(s)')
-    $remoteResults = @(Test-OpenClawRemoteTargets -Targets $remoteTargetsList.ToArray() -Port 18789 -TimeoutMs $TimeoutMs)
+    $remoteResults = @(Test-OpenClawRemoteTarget -Targets $remoteTargetsList.ToArray() -Port 18789 -TimeoutMs $TimeoutMs)
 }
 $remoteResult = if ($remoteResults.Count -eq 1) { $remoteResults[0] } else { $null }
 $exposedRemotes = @($remoteResults | Where-Object { $_.reachable })
