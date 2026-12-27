@@ -2,11 +2,8 @@
 
 Project page: [www.shenouda.nl/clawdbot-moltbot-openclaw-detector](https://www.shenouda.nl/clawdbot-moltbot-openclaw-detector/).
 
-
 [![OpenSSF Scorecard](https://raw.githubusercontent.com/joe-shenouda/joe-shenouda/main/assets/badges/scorecard-clawdbot-moltbot-openclaw-detector.svg)](https://securityscorecards.dev/viewer/?uri=github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector)
-
 [![CI](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector/actions/workflows/validate.yml)
-
 [![PowerShell](https://img.shields.io/badge/PowerShell-5.1%2B-blue.svg?style=flat&logo=powershell)](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector)
 [![Security](https://img.shields.io/badge/Security-Critical-red.svg?style=flat&logo=security)](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
