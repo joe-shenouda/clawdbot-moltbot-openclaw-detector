@@ -47,7 +47,7 @@ Describe 'Check-OpenClaw.ps1' {
     }
 
     It 'supports multi-host -ComputerName arrays' {
-        $raw = & pwsh -NoProfile -File $script:CheckScript -Json -NoPause -ComputerName '127.0.0.1', 'localhost' -TimeoutMs 500
+        $raw = & pwsh -NoProfile -File $script:CheckScript -Json -NoPause -ComputerName '127.0.0.1,localhost' -TimeoutMs 500
         $report = (($raw -join [Environment]::NewLine) | ConvertFrom-Json)
         @($report.remoteTargets).Count | Should -Be 2
         @($report.remoteTargets | ForEach-Object { $_.target }) | Should -Contain '127.0.0.1'

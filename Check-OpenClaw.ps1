@@ -248,8 +248,8 @@ function Expand-Ipv4Cidr {
     $bytes = $ipObj.GetAddressBytes()
     [Array]::Reverse($bytes)
     [uint32]$ipInt = [BitConverter]::ToUInt32($bytes, 0)
-    [uint32]$mask = if ($prefix -eq 0) { [uint32]0 } else { [uint32]((([uint64]0xFFFFFFFF -shl (32 - $prefix))) -band [uint64]0xFFFFFFFF) }
-    [uint32]$invMask = [uint32]([uint64]0xFFFFFFFF -bxor [uint64]$mask)
+    [uint32]$mask = if ($prefix -eq 0) { [uint32]0 } else { [uint32]((([uint64]4294967295 -shl (32 - $prefix))) -band [uint64]4294967295) }
+    [uint32]$invMask = [uint32]([uint64]4294967295 -bxor [uint64]$mask)
     [uint32]$network = $ipInt -band $mask
     [uint32]$broadcast = $network -bor $invMask
 
@@ -347,8 +347,10 @@ $remoteTargetsList = New-Object System.Collections.Generic.List[string]
 $seenTargets = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
 foreach ($cn in @($ComputerName)) {
     if (-not [string]::IsNullOrWhiteSpace($cn)) {
-        $trimmed = $cn.Trim()
-        if ($seenTargets.Add($trimmed)) { [void]$remoteTargetsList.Add($trimmed) }
+        foreach ($piece in ([string]$cn -split ',')) {
+            $trimmed = $piece.Trim()
+            if ($trimmed -and $seenTargets.Add($trimmed)) { [void]$remoteTargetsList.Add($trimmed) }
+        }
     }
 }
 if (-not [string]::IsNullOrWhiteSpace($Cidr)) {
