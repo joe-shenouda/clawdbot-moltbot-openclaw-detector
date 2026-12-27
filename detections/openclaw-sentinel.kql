@@ -1,0 +1,46 @@
+// ============================================================================
+// OpenClaw / MoltBot / ClawdBot & Rogue Local AI Agent — Microsoft Sentinel & Defender XDR KQL Hunting Pack
+// Author: Joe Shenouda (github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector)
+// ============================================================================
+
+// 1. Hunt TCP 18789 Inbound Connections or Public Bindings (Defender for Endpoint)
+DeviceNetworkEvents
+| where Timestamp > ago(7d)
+| where LocalPort == 18789 or RemotePort == 18789
+| where ActionType in ("ListeningConnectionCreated", "InboundConnectionAccepted", "ConnectionSuccess")
+| extend IsPublicBind = LocalIP in ("0.0.0.0", "::")
+| project Timestamp, DeviceName, InitiatingProcessAccountName, InitiatingProcessFileName, InitiatingProcessCommandLine, LocalIP, LocalPort, RemoteIP, RemotePort, IsPublicBind
+| sort by IsPublicBind desc, Timestamp desc
+
+// 2. Hunt OpenClaw / MoltBot / ClawdBot Process Execution (Windows, macOS, Linux)
+DeviceProcessEvents
+| where Timestamp > ago(7d)
+| where FileName has_any ("openclaw", "moltbot", "clawdbot")
+   or ProcessCommandLine has_any ("openclaw", "moltbot", "clawdbot", "18789")
+| project Timestamp, DeviceName, AccountName, FileName, ProcessCommandLine, InitiatingProcessFileName, InitiatingProcessCommandLine
+| sort by Timestamp desc
+
+// 3. Hunt Plaintext Agent Config & MCP Secret Store Creation / Access
+DeviceFileEvents
+| where Timestamp > ago(14d)
+| where FolderPath has_any (".openclaw", ".moltbot", ".clawdbot", "claude_desktop_config.json", ".cursor\\mcp.json", ".cursor/mcp.json")
+| project Timestamp, DeviceName, ActionType, FolderPath, FileName, InitiatingProcessFileName, InitiatingProcessAccountName
+| sort by Timestamp desc
+
+// 4. Hunt Persistence via Run Keys, Scheduled Tasks, LaunchAgents, or systemd Units
+union isfuzzy=true
+(
+    DeviceRegistryEvents
+    | where Timestamp > ago(14d)
+    | where RegistryKey has "\\CurrentVersion\\Run"
+    | where RegistryValueData has_any ("openclaw", "moltbot", "clawdbot", "18789")
+    | project Timestamp, DeviceName, PersistenceType="RegistryRunKey", Target=RegistryKey, Detail=RegistryValueData
+),
+(
+    DeviceFileEvents
+    | where Timestamp > ago(14d)
+    | where FolderPath has_any ("LaunchAgents", "systemd/user")
+    | where FileName has_any ("openclaw", "moltbot", "clawdbot")
+    | project Timestamp, DeviceName, PersistenceType="UnixAgentUnit", Target=FolderPath, Detail=FileName
+)
+| sort by Timestamp desc

@@ -104,17 +104,34 @@ The JSON report contains `tool`, `version`, `generatedAt`, `computer`, `port` (`
 
 Use `-Fix -WhatIf` first to see exactly what would happen. Adding the firewall rule needs an Administrator PowerShell; if it fails the result is shown as `[FAILED]` with the error message and the exit code stays the same.
 
-## Roadmap
+## macOS & Linux Companion (`check-openclaw.sh`)
 
-- **Signed release builds:** publish Authenticode-signed `Check-OpenClaw.ps1` releases once the signing certificate secrets are configured (the Signed Release workflow is intentionally gated today; releases published before the signing certificate is configured are unsigned).
-- **Broader agent coverage:** add signatures for related self-hosted agent gateways and MCP servers that expose local control ports.
-- **Richer remediation:** extend `-Fix` with a detailed dry-run preview and a rollback transcript.
-- **Cross-platform companion:** a read-only shell/Python check for macOS and Linux hosts covering the same port and config paths.
+Run the read-only Bash scanner on macOS or Linux hosts to detect TCP 18789 exposure, rogue `0.0.0.0` AI-agent/MCP ports, running processes, leftover config folders, plaintext API-key stores (redacted in output), and `systemd`/`LaunchAgents` persistence:
+
+```bash
+chmod +x check-openclaw.sh
+./check-openclaw.sh                 # human-readable report
+./check-openclaw.sh --json          # machine-readable JSON (same 0/1/2 exit codes)
+./check-openclaw.sh --quiet         # single verdict line
+```
+
+## Cross-Platform Fleet Rollup (`fleet_rollup.py`)
+
+Combine JSON outputs from Windows (`Check-OpenClaw.ps1 -Json`) and macOS/Linux (`check-openclaw.sh --json`) into a standalone HTML executive dashboard or merged JSON summary:
+
+```bash
+python3 fleet_rollup.py ./host-reports/ --format html --out openclaw-fleet.html
+python3 fleet_rollup.py ./host-reports/ --format json
+```
+
+## Microsoft Sentinel & Defender XDR KQL Pack
+
+SOC teams can hunt across their entire endpoint fleet using [`detections/openclaw-sentinel.kql`](detections/openclaw-sentinel.kql) (covers TCP 18789 listeners, agent processes, plaintext config/MCP secret access, and Windows/macOS/Linux persistence).
 
 ## Tests and CI
 
-The `Validate` workflow (`.github/workflows/validate.yml`) runs on Windows for every push: PSScriptAnalyzer (warnings and errors, excluding the intentional Write-Host console output) and the Pester suite in `tests/Check-OpenClaw.Tests.ps1`. The tests check that the script parses, that `-Json` returns a valid report whose `exitCode` matches the process exit code, that `-Quiet` prints one line, that `-Json -Quiet` emits pure JSON, and that `-ComputerName` is handled.
+The `Validate` workflow (`.github/workflows/validate.yml`) runs PSScriptAnalyzer and Pester (`tests/Check-OpenClaw.Tests.ps1`) on Windows. The macOS/Linux companion and fleet rollup are verified with:
 
-```powershell
-Invoke-Pester -Path .\tests
+```bash
+python3 -m unittest discover -s tests -v
 ```
