@@ -48,7 +48,7 @@ param(
     [int]$TimeoutMs = 1500
 )
 
-$scriptVersion = '1.2.0'
+$scriptVersion = '1.3.0'
 $targetNames = @('openclaw', 'moltbot', 'clawdbot')
 
 # --- 1. HELPER FUNCTIONS & VISUALS ---
