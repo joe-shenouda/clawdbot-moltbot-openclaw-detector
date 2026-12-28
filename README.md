@@ -45,16 +45,28 @@ This PowerShell script performs a **deep forensic scan** of your Windows environ
 
 You do not need to be a developer to run this.
 
-### Option 1: Download the release
+### Option A: Windows exe (easiest)
+
+1. Download `Check-OpenClaw.exe` and `SHA256SUMS.txt` from the [latest tagged release](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector/releases/latest).
+2. Verify the SHA-256 before running:
+```powershell
+(Get-FileHash .\Check-OpenClaw.exe -Algorithm SHA256).Hash.ToLower()   # must match SHA256SUMS.txt
+```
+3. Run `.\Check-OpenClaw.exe` from PowerShell or Command Prompt, or double-click it. It runs the exact `Check-OpenClaw.ps1` from the tagged commit and accepts the same options (for example `.\Check-OpenClaw.exe -Json -NoPause`). Elevation is only needed when `-Fix` adds the firewall rule.
+
+The exe is built with PS2EXE from the tagged `Check-OpenClaw.ps1` and needs the built-in Windows PowerShell 5.1 runtime included with Windows 10/11. Builds are unsigned until code-signing certificate secrets are configured, so Windows SmartScreen may show an "Unknown publisher" warning; verify the SHA-256 first.
+
+### Option B: PowerShell script (minor option)
+
 1. Download `Check-OpenClaw.ps1` and `SHA256SUMS.txt` from the [latest tagged release](https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector/releases/latest).
 2. Verify the download before running (elevated or not):
 ```powershell
 (Get-FileHash .\Check-OpenClaw.ps1 -Algorithm SHA256).Hash.ToLower()   # must match SHA256SUMS.txt
-Get-AuthenticodeSignature .\Check-OpenClaw.ps1 | Format-List Status, StatusMessage, SignerCertificate   # Status must be Valid
+Get-AuthenticodeSignature .\Check-OpenClaw.ps1 | Format-List Status, StatusMessage, SignerCertificate   # Valid for signed builds; unsigned v1.3.0 assets report NotSigned
 ```
-3. Run `.\Check-OpenClaw.ps1` from PowerShell. Elevation is only needed when `-Fix` adds the firewall rule. If the hash or signature does not match, stop; do not run with elevated rights.
+3. Run `.\Check-OpenClaw.ps1` from PowerShell. Elevation is only needed when `-Fix` adds the firewall rule. If the hash does not match, stop; do not run with elevated rights.
 
-### Option 2: Terminal (For Pros)
+### Option C: Terminal (For Pros)
 Clone the repo and run directly:
 ```powershell
 git clone https://github.com/joe-shenouda/clawdbot-moltbot-openclaw-detector.git

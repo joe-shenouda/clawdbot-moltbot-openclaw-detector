@@ -1,0 +1,76 @@
+name: Build Windows Exe
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build the exe for (e.g. v1.3.0)"
+        required: true
+        type: string
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-exe-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+
+      - name: Build standalone exe with PS2EXE
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $modPath = Join-Path $env:RUNNER_TEMP 'ps2exe-module'
+          Save-Module -Name ps2exe -RequiredVersion 1.0.18 -Path $modPath -Force
+          $manifest = Get-ChildItem -Path $modPath -Recurse -Filter 'ps2exe.psd1' | Select-Object -First 1
+          if (-not $manifest) { throw 'ps2exe manifest not found' }
+          Import-Module $manifest.FullName -Force
+          $m = Select-String -Path .\Check-OpenClaw.ps1 -Pattern '\$scriptVersion\s*=\s*''([^'']+)''' | Select-Object -First 1
+          if (-not $m) { throw 'Could not read scriptVersion from Check-OpenClaw.ps1' }
+          $version = $m.Matches[0].Groups[1].Value
+          $fileVersion = if ($version -match '^\d+\.\d+\.\d+$') { "$version.0" } else { $version }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Invoke-PS2EXE -inputFile .\Check-OpenClaw.ps1 -outputFile .\dist\Check-OpenClaw.exe -x64 -STA -title 'OpenClaw Security Detector' -description 'Scan Windows for exposed OpenClaw, MoltBot and ClawdBot AI agents on port 18789' -company 'Joe Shenouda' -product 'OpenClaw / MoltBot / ClawdBot Security Detector' -copyright 'Copyright (c) Joe Shenouda' -version $fileVersion
+          Get-Item .\dist\Check-OpenClaw.exe | Select-Object FullName, Length, @{n='FileVersion';e={$_.VersionInfo.FileVersion}} | Format-List
+
+      - name: Smoke-test exe in JSON mode
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $m = Select-String -Path .\Check-OpenClaw.ps1 -Pattern '\$scriptVersion\s*=\s*''([^'']+)''' | Select-Object -First 1
+          $expected = $m.Matches[0].Groups[1].Value
+          $lines = & .\dist\Check-OpenClaw.exe -Json -NoPause 2>&1
+          $code = $LASTEXITCODE
+          if ($code -notin 0, 1, 2) { throw "exe exited with unexpected code $code" }
+          $json = (($lines | Out-String)) | ConvertFrom-Json
+          if ($json.version -ne $expected) { throw "unexpected report version $($json.version), expected $expected" }
+          Write-Host ("Smoke report: version {0}, exit {1}" -f $json.version, $code)
+
+      - name: Attach exe, PS1 and checksums to release
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exeHash = (Get-FileHash .\dist\Check-OpenClaw.exe -Algorithm SHA256).Hash.ToLower()
+          Copy-Item .\Check-OpenClaw.ps1 .\dist\Check-OpenClaw.ps1
+          $ps1Hash = (Get-FileHash .\dist\Check-OpenClaw.ps1 -Algorithm SHA256).Hash.ToLower()
+          @("$exeHash  Check-OpenClaw.exe", "$ps1Hash  Check-OpenClaw.ps1") | Set-Content -Encoding ascii .\dist\SHA256SUMS.txt
+          $existing = @(gh release view $env:TAG --json assets --jq '.assets[].name')
+          if ($existing -contains 'Check-OpenClaw.ps1') {
+            "$exeHash  Check-OpenClaw.exe" | Set-Content -Encoding ascii .\dist\SHA256SUMS-exe.txt
+            gh release upload $env:TAG .\dist\Check-OpenClaw.exe .\dist\SHA256SUMS-exe.txt --clobber
+          } else {
+            gh release upload $env:TAG .\dist\Check-OpenClaw.exe .\dist\Check-OpenClaw.ps1 .\dist\SHA256SUMS.txt --clobber
+          }
