@@ -40,10 +40,10 @@ Describe 'Check-OpenClaw.ps1' {
         @($report.remoteTargets).Count | Should -Be 1
     }
 
-    It 'reports semantic version 1.2.0 matching the latest release tag' {
+    It 'reports semantic version 1.3.0 matching the latest release tag' {
         $raw = & pwsh -NoProfile -File $script:CheckScript -Json -NoPause
         $report = (($raw -join [Environment]::NewLine) | ConvertFrom-Json)
-        $report.version | Should -Be '1.2.0'
+        $report.version | Should -Be '1.3.0'
     }
 
     It 'supports multi-host -ComputerName arrays' {

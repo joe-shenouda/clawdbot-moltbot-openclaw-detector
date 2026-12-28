@@ -15,6 +15,8 @@ Project page: [www.shenouda.nl/clawdbot-moltbot-openclaw-detector](https://www.s
 
 ![Terminal demo: Check-OpenClaw.ps1, check-openclaw.sh, fleet_rollup.py and the Sentinel KQL hunting pack](terminal-demo.gif)
 
+**v1.3 additions:** multi-host and CIDR scanning, the macOS/Linux companion scanner, a fleet rollup report and the Sentinel KQL hunting pack.
+
 ---
 
 ## 🚨 The Vulnerability
