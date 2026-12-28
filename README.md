@@ -11,9 +11,9 @@ Project page: [www.shenouda.nl/clawdbot-moltbot-openclaw-detector](https://www.s
 
 > **URGENT:** Over **16,000 instances** of OpenClaw (formerly MoltBot & ClawdBot) are currently exposed to the public internet. This tool helps you verify if you are one of them.
 
-![Check-OpenClaw.ps1 scan result](screenshot.png)
+![OpenClaw Detector cross-platform fleet rollup showing five Windows, macOS and Linux hosts](screenshot.png)
 
-![Terminal demo: .\Check-OpenClaw.ps1 -Quiet](terminal-demo.gif)
+![Terminal demo: Check-OpenClaw.ps1, check-openclaw.sh, fleet_rollup.py and the Sentinel KQL hunting pack](terminal-demo.gif)
 
 ---
 
